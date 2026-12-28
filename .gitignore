@@ -1,0 +1,26 @@
+# Build / cache
+.pio/
+dist/
+__pycache__/
+*.pyc
+*.o
+*.elf
+*.bin.bak
+
+# Editor / AI tooling
+.vscode/
+.zcode/
+.workbuddy/
+.idea/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Secrets (never publish private keys)
+tools/keys/prod_p256*
+*.pem
+!tools/keys/dev_p256.pem
+
+# Local firmware build output
+firmware/.pio/

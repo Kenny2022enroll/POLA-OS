@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>Pola-OS 通讯</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font:14px/1.5 system-ui,-apple-system,sans-serif;background:#1a1a2e;color:#eee;
+     display:flex;flex-direction:column;height:100dvh;overflow:hidden}
+/* ---- 顶栏 ---- */
+#bar{display:flex;align-items:center;gap:8px;padding:8px 12px;
+     background:#16213e;border-bottom:1px solid #0f3460;flex-shrink:0;flex-wrap:wrap}
+#bar label{font-size:12px;color:#a0a0c0}
+#bar input,#bar select{background:#0f3460;color:#eee;border:1px solid #533483;
+     border-radius:6px;padding:4px 8px;font-size:13px;outline:none}
+#bar input:focus,#bar select:focus{border-color:#e94560}
+#bar .sep{width:1px;height:20px;background:#0f3460;margin:0 4px}
+#status{font-size:11px;padding:2px 10px;border-radius:10px;margin-left:auto}
+.on{background:#1a4d1a;color:#4ecca3}.off{background:#4d1a1a;color:#e94560}
+
+/* ---- 消息区 ---- */
+#msgs{flex:1;overflow-y:auto;padding:10px 12px;display:flex;flex-direction:column;gap:6px}
+.bub{max-width:82%;padding:8px 12px;border-radius:12px;font-size:14px;
+     word-break:break-word;white-space:pre-wrap;animation:fadeIn .2s}
+@keyframes fadeIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.mine{align-self:flex-end;background:#533483;color:#fff;
+      border-bottom-right-radius:4px}
+.peer{align-self:flex-start;background:#0f3460;color:#ddd;
+       border:1px solid #1a508b;border-bottom-left-radius:4px}
+.sys{align-self:center;font-size:11px;color:#666;background:none;padding:2px 8px}
+.sender{font-size:11px;color:#e94560;margin-bottom:2px}
+.time{font-size:10px;color:#888;margin-top:4px;text-align:right}
+
+/* ---- 底栏 ---- */
+#foot{display:flex;gap:8px;padding:10px 12px;background:#16213e;
+      border-top:1px solid #0f3460;flex-shrink:0}
+#foot input{flex:1;background:#0f3460;color:#eee;border:1px solid #533483;
+     border-radius:20px;padding:8px 14px;font-size:14px;outline:none}
+#foot input:focus{border-color:#e94560}
+#foot button{background:#e94560;color:#fff;border:none;border-radius:20px;
+     padding:8px 18px;font-size:14px;cursor:pointer;font-weight:600}
+#foot button:active{background:#c1304e}
+#foot button:disabled{background:#444;cursor:default}
+
+/* 滚动条 */
+#msgs::-webkit-scrollbar{width:4px}
+#msgs::-webkit-scrollbar-thumb{background:#533483;border-radius:2px}
+</style>
+</head>
+<body>
+
+<div id="bar">
+  <label>房间</label>
+  <input id="room" type="number" value="0" min="0" max="9"
+    style="width:45px" title="0=全频道(可接收所有房间), 1-9=私密房间">
+  <span class="sep"></span>
+  <label>昵称</label>
+  <input id="nick" type="text" value="" maxlength="9"
+    style="width:72px" placeholder="web"
+    title="发送方标识(会显示为 板-xxx)">
+  <span class="sep"></span>
+  <label>密钥</label>
+  <input id="akey" type="text" value="pola" maxlength="4"
+    style="width:52px" title="4字符 AES 密钥(需与固件 g_chatKey 一致, 默认 pola)">
+  <span id="status" class="off">未连接</span>
+</div>
+
+<div id="msgs">
+  <div class="bub sys">启动中继后在此收发消息</div>
+</div>
+
+<div id="foot">
+  <input id="inp" type="text" placeholder="输入消息…" maxlength="80" autofocus>
+  <button id="sendBtn" disabled onclick="doSend()">发送</button>
+</div>
+
+<script>
+// ============ AES-128-CTR 实现 ============
+// 优先使用 Web Crypto API，回退到纯 JS 实现（兼容 HTTP 环境）
+
+function chatKeyBytes() {
+  const s = (akeyEl.value || 'pola').substring(0, 4);
+  const k = new Uint8Array(16);
+  for (let i = 0; i < 16; i++) k[i] = s.charCodeAt(i & 3) & 0xFF;
+  return k;
+}
+
+// ---- 纯 JS AES-CTR 实现（Web Crypto 不可用时的后备方案） ----
+// 使用简化版 AES-128，与 mbedtls_aes_crypt_ctr 完全兼容
+// counter 格式: 16B nonce_counter, 最后 4 字节为大端序 32 位计数器
+
+// AES S-box
+const AES_SBOX = new Uint8Array([
+  0x63,0x7c,0x77,0x7b,0xf2,0x6b,0x6f,0xc5,0x30,0x01,0x67,0x2b,0xfe,0xd7,0xab,0x76,
+  0xca,0x82,0xc9,0x7d,0xfa,0x59,0x47,0xf0,0xad,0xd4,0xa2,0xaf,0x9c,0xa4,0x72,0xc0,
+  0xb7,0xfd,0x93,0x26,0x36,0x3f,0xf7,0xcc,0x34,0xa5,0xe5,0xf1,0x71,0xd8,0x31,0x15,
+  0x04,0xc7,0x23,0xc3,0x18,0x96,0x05,0x9a,0x07,0x12,0x80,0xe2,0xeb,0x27,0xb2,0x75,
+  0x09,0x83,0x2c,0x1a,0x1b,0x6e,0x5a,0xa0,0x52,0x3b,0xd6,0xb3,0x29,0xe3,0x2f,0x84,
+  0x53,0xd1,0x00,0xed,0x20,0xfc,0xb1,0x5b,0x6a,0xcb,0xbe,0x39,0x4a,0x4c,0x58,0xcf,
+  0xd0,0xef,0xaa,0xfb,0x43,0x4d,0x33,0x85,0x45,0xf9,0x02,0x7f,0x50,0x3c,0x9f,0xa8,
+  0x51,0xa3,0x40,0x8f,0x92,0x9d,0x38,0xf5,0xbc,0xb6,0xda,0x21,0x10,0xff,0xf3,0xd2,
+  0xcd,0x0c,0x13,0xec,0x5f,0x97,0x44,0x17,0xc4,0xa7,0x7e,0x3d,0x64,0x5d,0x19,0x73,
+  0x60,0x81,0x4f,0xdc,0x22,0x2a,0x90,0x88,0x46,0xee,0xb8,0x14,0xde,0x5e,0x0b,0xdb,
+  0xe0,0x32,0x3a,0x0a,0x49,0x06,0x24,0x5c,0xc2,0xd3,0xac,0x62,0x91,0x95,0xe4,0x79,
+  0xe7,0xc8,0x37,0x6d,0x8d,0xd5,0x4e,0xa9,0x6c,0x56,0xf4,0xea,0x65,0x7a,0xae,0x08,
+  0xba,0x78,0x25,0x2e,0x1c,0xa6,0xb4,0xc6,0xe8,0xdd,0x74,0x1f,0x4b,0xbd,0x8b,0x8a,
+  0x70,0x3e,0xb5,0x66,0x48,0x03,0xf6,0x0e,0x61,0x35,0x57,0xb9,0x86,0xc1,0x1d,0x9e,
+  0xe1,0xf8,0x98,0x11,0x69,0xd9,0x8e,0x94,0x9b,0x1e,0x87,0xe9,0xce,0x55,0x28,0xdf,
+  0x8c,0xa1,0x89,0x0d,0xbf,0xe6,0x42,0x68,0x41,0x99,0x2d,0x0f,0xb0,0x54,0xbb,0x16
+]);
+
+// AES 密钥扩展
+function aesKeyExpand(key) {
+  const Nk = 4, Nr = 10, Nb = 4;
+  const w = new Uint32Array(Nb * (Nr + 1));
+  for (let i = 0; i < Nk; i++) w[i] = (key[4*i]<<24)|(key[4*i+1]<<16)|(key[4*i+2]<<8)|key[4*i+3];
+  for (let i = Nk; i < Nb*(Nr+1); i++) {
+    let t = w[i-1];
+    if (i % Nk === 0) {
+      t = ((t<<8)|(t>>>24)) & 0xFFFFFFFF;
+      t = (AES_SBOX[t>>>24]<<24)|(AES_SBOX[(t>>>16)&0xff]<<16)|(AES_SBOX[(t>>>8)&0xff]<<8)|AES_SBOX[t&0xff];
+      const RCON = [0x01,0x02,0x04,0x08,0x10,0x20,0x40,0x80,0x1b,0x36];
+      t ^= RCON[i/Nk-1] << 24;
+    }
+    w[i] = w[i-Nk] ^ t;
+  }
+  return w;
+}
+
+// AES 单块加密
+function aesEncryptBlock(block, w) {
+  const Nr = 10;
+  let s = new Uint8Array(block);
+  // 初始轮密钥加
+  for (let i = 0; i < 4; i++) {
+    const wk = w[i];
+    s[i*4] ^= (wk>>>24)&0xff; s[i*4+1] ^= (wk>>>16)&0xff;
+    s[i*4+2] ^= (wk>>>8)&0xff; s[i*4+3] ^= wk&0xff;
+  }
+  for (let round = 1; round < Nr; round++) {
+    // SubBytes
+    for (let i = 0; i < 16; i++) s[i] = AES_SBOX[s[i]];
+    // ShiftRows
+    const t = s[1]; s[1]=s[5]; s[5]=s[9]; s[9]=s[13]; s[13]=t;
+    const t2=s[2],t3=s[6]; s[2]=s[10]; s[6]=s[14]; s[10]=t2; s[14]=t3;
+    const t4=s[15]; s[15]=s[11]; s[11]=s[7]; s[7]=s[3]; s[3]=t4;
+    // MixColumns (简化版，使用预计算)
+    for (let i = 0; i < 4; i++) {
+      const idx = i * 4;
+      const a0=s[idx],a1=s[idx+1],a2=s[idx+2],a3=s[idx+3];
+      s[idx]   = gmul2(a0)^gmul3(a1)^a2^a3;
+      s[idx+1] = a0^gmul2(a1)^gmul3(a2)^a3;
+      s[idx+2] = a0^a1^gmul2(a2)^gmul3(a3);
+      s[idx+3] = gmul3(a0)^a1^a2^gmul2(a3);
+    }
+    // AddRoundKey
+    for (let j = 0; j < 4; j++) {
+      const wk = w[round*4+j];
+      s[j*4] ^= (wk>>>24)&0xff; s[j*4+1] ^= (wk>>>16)&0xff;
+      s[j*4+2] ^= (wk>>>8)&0xff; s[j*4+3] ^= wk&0xff;
+    }
+  }
+  // 最终轮
+  for (let i = 0; i < 16; i++) s[i] = AES_SBOX[s[i]];
+  const t = s[1]; s[1]=s[5]; s[5]=s[9]; s[9]=s[13]; s[13]=t;
+  const t2=s[2],t3=s[6]; s[2]=s[10]; s[6]=s[14]; s[10]=t2; s[14]=t3;
+  const t4=s[15]; s[15]=s[11]; s[11]=s[7]; s[7]=s[3]; s[3]=t4;
+  for (let j = 0; j < 4; j++) {
+    const wk = w[Nr*4+j];
+    s[j*4] ^= (wk>>>24)&0xff; s[j*4+1] ^= (wk>>>16)&0xff;
+    s[j*4+2] ^= (wk>>>8)&0xff; s[j*4+3] ^= wk&0xff;
+  }
+  return s;
+}
+
+function gmul2(a) { const b=(a<<1)&0xff; return (a&0x80)?b^0x1b:b; }
+function gmul3(a) { return gmul2(a)^a; }
+
+// AES-CTR 加密/解密（与 mbedtls_aes_crypt_ctr 兼容）
+function aesCtrCrypt(input, key, nonce) {
+  const w = aesKeyExpand(key);
+  const out = new Uint8Array(input.length);
+  const counter = new Uint8Array(nonce);  // 16B nonce_counter
+  let ncOff = 0;
+  const streamBlock = new Uint8Array(16);
+
+  for (let i = 0; i < input.length; i++) {
+    if (ncOff === 0) {
+      // 生成新的密钥流块
+      const enc = aesEncryptBlock(counter, w);
+      for (let j = 0; j < 16; j++) streamBlock[j] = enc[j];
+      // 递增 counter（最后 4 字节大端序）
+      for (let j = 15; j >= 12; j--) {
+        counter[j] = (counter[j] + 1) & 0xff;
+        if (counter[j] !== 0) break;
+      }
+    }
+    out[i] = input[i] ^ streamBlock[ncOff];
+    ncOff = (ncOff + 1) % 16;
+  }
+  return out;
+}
+
+// 检测 Web Crypto API 是否可用
+const useWebCrypto = typeof crypto !== 'undefined' && crypto.subtle;
+
+async function chatEncrypt(plainText) {
+  const nonce = crypto.getRandomValues(new Uint8Array(16));
+  const key = chatKeyBytes();
+  const plain = new TextEncoder().encode(plainText);
+
+  let ct;
+  if (useWebCrypto) {
+    const cryptoKey = await crypto.subtle.importKey('raw', key,
+      {name:'AES-CTR', length:128}, false, ['encrypt']);
+    ct = await crypto.subtle.encrypt(
+      {name:'AES-CTR', counter:nonce, length:128}, cryptoKey, plain);
+    ct = new Uint8Array(ct);
+  } else {
+    ct = aesCtrCrypt(plain, key, nonce);
+  }
+
+  const out = new Uint8Array(16 + ct.length);
+  out.set(nonce, 0);
+  out.set(ct, 16);
+  return out;
+}
+
+async function chatDecrypt(packet) {
+  if (packet.length < 16) return null;
+  const nonce = packet.slice(0, 16);
+  const ct = packet.slice(16);
+  const key = chatKeyBytes();
+
+  try {
+    let pt;
+    if (useWebCrypto) {
+      const cryptoKey = await crypto.subtle.importKey('raw', key,
+        {name:'AES-CTR', length:128}, false, ['decrypt']);
+      pt = await crypto.subtle.decrypt(
+        {name:'AES-CTR', counter:nonce, length:128}, cryptoKey, ct);
+      return new TextDecoder().decode(pt);
+    } else {
+      pt = aesCtrCrypt(ct, key, nonce);
+      return new TextDecoder().decode(pt);
+    }
+  } catch(e) { return null; }
+}
+
+// ============ DOM 引用 ============
+const msgsEl = document.getElementById('msgs');
+const inpEl = document.getElementById('inp');
+const sendBtn = document.getElementById('sendBtn');
+const statusEl = document.getElementById('status');
+const roomEl = document.getElementById('room');
+const nickEl = document.getElementById('nick');
+const akeyEl = document.getElementById('akey');
+let es = null, connected = false;
+
+function setStatus(on, text) {
+  connected = on;
+  statusEl.className = on ? 'on' : 'off';
+  statusEl.textContent = text || (on ? '已连接' : '未连接');
+  sendBtn.disabled = !on;
+}
+
+// ============ 消息渲染 ============
+function addBubble(cls, sender, text) {
+  const ts = new Date().toLocaleTimeString('zh-CN', {hour12:false});
+  const div = document.createElement('div');
+  div.className = 'bub ' + cls;
+  if (sender) {
+    const sd = document.createElement('div');
+    sd.className = 'sender'; sd.textContent = sender;
+    div.appendChild(sd);
+  }
+  const body = document.createElement('div');
+  body.textContent = text;
+  div.appendChild(body);
+  const tm = document.createElement('div');
+  tm.className = 'time'; tm.textContent = ts;
+  div.appendChild(tm);
+  msgsEl.appendChild(div);
+  msgsEl.scrollTop = msgsEl.scrollHeight;
+}
+
+function addSys(text) {
+  const div = document.createElement('div');
+  div.className = 'bub sys'; div.textContent = text;
+  msgsEl.appendChild(div);
+  msgsEl.scrollTop = msgsEl.scrollHeight;
+}
+
+// 清理旧系统消息（保留最近 3 条）
+function pruneSys() {
+  const all = msgsEl.querySelectorAll('.bub.sys');
+  for (let i = 0; i < all.length - 3; i++) all[i].remove();
+}
+
+// ============ 发送消息 ============
+async function doSend() {
+  const text = inpEl.value.trim();
+  if (!text || !connected) return;
+  inpEl.value = '';
+  const room = parseInt(roomEl.value) || 0;
+  const fromId = (nickEl.value || 'web').substring(0, 9);
+  // 拼装明文: "POLACHAT<r> 板-<from> <text>" (与固件 sendWire 格式一致)
+  const header = 'POLACHAT' + room;
+  const body = ' \u677f-' + fromId + ' ' + text;
+  let packet;
+  try {
+    packet = await chatEncrypt(body);
+  } catch(e) {
+    addSys('加密失败: ' + e.message);
+    return;
+  }
+  // 组装完整包: 9B 头 + nonce(16B) + 密文
+  const full = new Uint8Array(9 + packet.length);
+  full.set(new TextEncoder().encode(header), 0);
+  full.set(packet, 9);
+  // HTTP POST binary → 中继 → UDP 广播
+  try {
+    const resp = await fetch('/send', {
+      method: 'POST',
+      body: full.buffer,
+      headers: {
+        'Content-Type': 'application/octet-stream',
+        'X-Target': 'broadcast'
+      }
+    });
+    if (!resp.ok) throw new Error('HTTP ' + resp.status);
+    addBubble('mine', null, text);
+  } catch(e) {
+    addSys('发送失败: ' + e.message);
+  }
+}
+
+// ============ SSE 接收消息 ============
+function connectSSE() {
+  if (es) { es.close(); es = null; }
+  setStatus(false, '连接中…');
+  es = new EventSource('/listen');
+
+  es.onopen = () => {
+    setStatus(true, '已连接');
+    addSys('已连接到中继 — 可以收发消息了');
+    pruneSys();
+  };
+
+  es.onerror = () => {
+    setStatus(false, '断开 (3s后重试)');
+    es.close(); es = null;
+    // EventSource 会自动重连, 但我们在 onerror 中也手动调度以防万一
+    setTimeout(() => { if (!es) connectSSE(); }, 3000);
+  };
+
+  es.addEventListener('message', async (ev) => {
+    try {
+      const payload = JSON.parse(ev.data);
+      if (payload.type === 'msg') {
+        await handleIncoming(payload.data, payload.from);
+      }
+      // type==='sent' 是 echo, 已在 doSend 中本地回显, 跳过
+    } catch(e) { /* 忽略解析错误 */ }
+  });
+}
+
+async function handleIncoming(b64, fromIp) {
+  // 解码 base64 → Uint8Array
+  const binStr = atob(b64);
+  const raw = new Uint8Array(binStr.length);
+  for (let i = 0; i < binStr.length; i++) raw[i] = binStr.charCodeAt(i);
+
+  if (raw.length < 26) return;                           // 至少 9+16+1 字节
+  const hdr = new TextDecoder().decode(raw.slice(0, 8));
+  if (hdr !== 'POLACHAT') return;                        // 不是聊天包
+
+  // 房间过滤 (与固件 chatUdpTask 逻辑一致)
+  const c = raw[8];
+  const msgRoom = (c >= 0x30 && c <= 0x39) ? c - 0x30 : -1;
+  const myRoom = parseInt(roomEl.value) || 0;
+  // myRoom==0 → 接收全部; msgRoom<0 → 广播字符(非数字), 也接收
+  if (myRoom !== 0 && msgRoom >= 0 && msgRoom !== myRoom) return;
+
+  const dec = await chatDecrypt(raw.slice(9));
+  if (!dec) return;
+
+  // 解析 " 板-<from> <message>" (与固件 renderBubbles 逻辑一致)
+  let body = dec;
+  while (body.startsWith(' ')) body = body.substring(1);
+  let sender = fromIp;
+  if (body.startsWith('\u677f-')) {                      // "板-"
+    const rest = body.substring(2);                      // skip "板-"
+    const sp = rest.indexOf(' ');
+    if (sp > 0) {
+      sender = rest.substring(0, sp);                    // 提取发件人ID
+      body = rest.substring(sp + 1);
+    } else {
+      sender = rest;
+      body = '';
+    }
+  }
+  if (!body) return;
+  addBubble('peer', sender, body);
+}
+
+// ============ 键盘事件 ============
+inpEl.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault(); doSend();
+  }
+});
+
+// ============ 启动 ============
+connectSSE();
+inpEl.focus();
+</script>
+</body>
+</html>

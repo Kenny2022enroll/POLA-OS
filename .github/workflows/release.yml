@@ -1,0 +1,35 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Build and publish community firmware release
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install PlatformIO
+        run: pip install -U platformio
+      # 社区版(Community Edition, MIT)发布包 —— 打包逻辑单一事实来源:
+      # tools/package_community.sh(本地打包与 CI 共用)。
+      # Pro 零售包不走本工作流, 由私有仓库 POLA-OS-PRO 单独构建。
+      - name: Package community edition
+        run: tools/package_community.sh
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          VER="${TAG#v}"
+          gh release create "$TAG" \
+            --title "POLA-OS ${TAG} 社区版" \
+            --notes "社区版(Community Edition, MIT)固件发布包: 见压缩包内《刷机指南.md》或 [docs/flash-guide.md](https://github.com/${GITHUB_REPOSITORY}/blob/main/docs/flash-guide.md)。完全开源, 不含任何 Pro 版代码。Pro 版为独立的闭源零售发行版, 不走本仓库发布。" \
+            "dist/pola-os-${VER}-community.zip" "dist/pola-os-${VER}-community.zip.sha256"

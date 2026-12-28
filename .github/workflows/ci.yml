@@ -1,0 +1,66 @@
+name: CI
+
+on:
+  push:
+    branches: [main, "**rc*", "**beta*"]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  host-tests:
+    name: Host tests (Python + C++)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Python host tests
+        run: |
+          python3 tests/smoke.py
+          python3 tests/test_filemanager.py
+      - name: C++ host tests (MiniFmt / MiniParse / Trans3D)
+        run: |
+          g++ -DMINIFMT_HOST_TEST -std=c++17 -Ifirmware/src \
+            firmware/tools/test_minifmt.cpp -o /tmp/test_minifmt
+          /tmp/test_minifmt
+          g++ -std=c++17 -Ifirmware/src \
+            firmware/tools/test_parse.cpp -o /tmp/test_parse
+          /tmp/test_parse
+          g++ -std=c++17 -Ifirmware/src \
+            firmware/tools/test_trans3d.cpp -o /tmp/test_trans3d
+          /tmp/test_trans3d
+          g++ -std=c++17 -Ifirmware/src \
+            firmware/tools/test_strsafe.cpp -o /tmp/test_strsafe
+          /tmp/test_strsafe
+          g++ -std=c++17 -Ifirmware/src \
+            firmware/tools/test_pinyin.cpp -o /tmp/test_pinyin
+          /tmp/test_pinyin
+
+  firmware:
+    name: Build firmware (esp32dev / mpython)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Cache PlatformIO
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.platformio/packages
+            ~/.platformio/platforms
+            ~/.platformio/.cache
+          key: pio-${{ runner.os }}-${{ hashFiles('firmware/platformio.ini') }}
+          restore-keys: pio-${{ runner.os }}-
+      - name: Install PlatformIO
+        run: pip install -U platformio
+      - name: Build
+        run: pio run -d firmware
+      - name: Upload firmware artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: firmware-bin
+          if-no-files-found: warn
+          path: |
+            firmware/.pio/build/mpython/bootloader.bin
+            firmware/.pio/build/mpython/partitions.bin
+            firmware/.pio/build/mpython/firmware.bin

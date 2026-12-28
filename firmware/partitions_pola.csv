@@ -1,0 +1,8 @@
+# Pola-OS 自定义分区: 双 OTA 槽 + LittleFS
+# app 槽 1.835MB（容纳 WiFi+BLE+wqy12 全字库），FS 424KB（便签足够）
+nvs,      data, nvs,     0x9000,  0x5000,
+otadata,  data, ota,     0xe000,  0x2000,
+app0,     app,  ota_0,   0x10000, 0x1C0000,
+app1,     app,  ota_1,   0x1D0000,0x1C0000,
+coredump, data, coredump,0x390000,0x8000,
+spiffs,   data, spiffs,  0x398000,0x68000,
