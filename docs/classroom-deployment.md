@@ -21,7 +21,7 @@ python3 tools/flash.py --dir ~/Downloads/pola-os-vX.Y.Z --port /dev/cu.usbserial
 - 使用**独立的 2.4G 教学网**(ESP32 不支持 5G),密码控制在 12 字符内降低输入成本
 - SSID 不要含中文和生僻符号
 
-> 路线图:批量预配工具(`tools/provision.py`,刷机时直接写入配置)在 Pro 版规划中,见 [commercial-roadmap.md](commercial-roadmap.md)。
+> 路线图:批量预配工具(`tools/provision.py`,刷机时直接写入配置)待实现。
 
 ### 1.3 校时与验收
 
@@ -45,12 +45,7 @@ POLA-OS 本身就是分层清晰的教学样本,建议 12 课时入门:
 2. **手势与桌面**:六金手指手势体系、控制中心、安全模式
 3. **网络课**:Network 应用连 WiFi + NTP 校时,理解"配置持久化"
 4. **AI 课**:部署 `tools/lan_assistant_server.py`(whisper + Ollama),体验数据不出校园网的语音助手
-5–8. **应用开发**:按 `third_party/POLA-OS应用开发手册.md` 写第一个应用(继承 App,实现 open/update/on_event/draw),从 Calculator 改起
+5–8. **应用开发**:按 [固件架构](firmware.md) 写第一个应用(继承 `PolaPage`,实现 `onEnter/update/render/onKeyPressed`),从 Calculator 改起
 9–10. **进阶**:文件系统与便签存储格式、天气应用的 HTTP 解析
 11–12. **项目课**:小组做一个完整应用并互评,优秀作品进 AppSync 精选
 
-## 4. 试点计划(商业化)
-
-- 免费 3–5 个班试点,换取:部署工时数据、教师反馈、可公开案例
-- 反馈重点:批量配置痛点、课堂管理需求(投屏/锁屏/任务下发)、AI 场景接受度
-- 试点数据直接决定 Pro 版(课堂管理后台 + 托管服务)的定价与优先级,见 [commercial-roadmap.md](commercial-roadmap.md)

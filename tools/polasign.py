@@ -2,7 +2,7 @@
 """
 polasign.py — POLA-OS 固件/应用包签名工具 (ECDSA P-256)
 
-私钥只在 PC/发布机, 固件只嵌公钥(firmware/src/core/Crypto.h)。
+私钥只在 PC/发布机, 固件只嵌公钥(src/core/Crypto.h)。
 签名 = r||s 各 32 字节原始拼接(非 DER), 固件用 mbedtls_ecdsa_verify。
 
 用法:
@@ -14,7 +14,7 @@ polasign.py — POLA-OS 固件/应用包签名工具 (ECDSA P-256)
         firmware.bin
 
     # 校验本地密钥与固件 Crypto.h 内嵌公钥一致
-    python3 tools/polasign.py check-pubkey firmware/src/core/Crypto.h \
+    python3 tools/polasign.py check-pubkey src/core/Crypto.h \
         --key tools/keys/dev_p256.pem
 
 依赖: openssl 命令行(macOS/Linux 自带), 无需 pip。
@@ -127,7 +127,7 @@ def main():
         subprocess.run(["openssl", "ec", "-in", args.out + ".pem",
                         "-pubout", "-out", args.out + "_pub.pem"], check=True)
         print(f"已生成 {args.out}.pem (私钥, 妥善保管) 与 {args.out}_pub.pem")
-        print("发布前: 用 pubkey_raw 填入 firmware/src/core/Crypto.h 的"
+        print("发布前: 用 pubkey_raw 填入 src/core/Crypto.h 的"
               " OTA_SIGN_PUBKEY")
     elif args.cmd == "sign-file":
         load_private_key(args.key)

@@ -3,28 +3,27 @@
 license_gen.py — POLA-OS 离线授权码生成器 (模式1)
 
 授权码 = 23 字符 Crockford Base32, 编码 14 字节:
-    payload 6B: [0]=版本(=1) [1]=档位(0社区/1Pro)
+    payload 6B: [0]=版本(=1) [1]=档位(0标准/1完整)
                 [2..3]=特性位图(LE) [4..5]=有效期(自2026-01起的月数,0=永久)
     sig 8B: HMAC-SHA256(秘密, payload||设备MAC) 截断
 算法与固件 src/services/License.h 严格一致; 秘密须与构建时
 -DPOLA_LICENSE_SECRET 相同(默认开发密钥 "pola-dev-2026")。
 
-档位体系(2026-10 重构, 见 docs/版本体系.md):
-    社区版(community) = 完全开源, 无 Pro 功能, 授权码仅作状态展示;
-    Pro = 完全闭源零售版, 默认出厂预授权(-DPOLA_PRELICENSED=1),
-    授权码通道保留给开发/试用构建。原"教育(1)/OEM(2)"档位已合并
-    为 Pro(1), 旧授权码在固件中按 Pro 解析, 不失效。
+档位:
+    standard(0) = 标准档位;
+    full(1)     = 完整档位(含 MDM/云端/预装特性位)。
+    旧授权码中的非零档位在固件中按完整档位解析。
 
 用法:
-    # 为单台设备生成永久 Pro (特性 MDM+CLOUD)
-    python3 tools/license_gen.py gen --device AABBCCDDEEFF --tier pro
+    # 为单台设备生成永久完整档位 (特性 MDM+CLOUD)
+    python3 tools/license_gen.py gen --device AABBCCDDEEFF --tier full
 
     # 试用期: 12 个月, 仅 MDM
-    python3 tools/license_gen.py gen --device AABBCCDDEEFF --tier pro \
+    python3 tools/license_gen.py gen --device AABBCCDDEEFF --tier full \
         --months 12 --features mdm
 
     # 批量: 从 CSV 读取设备号(每行一个, 支持 # 注释)
-    python3 tools/license_gen.py gen --batch devices.csv --tier pro > codes.txt
+    python3 tools/license_gen.py gen --batch devices.csv --tier full > codes.txt
 
     # 自检: 生成 → 按固件同一算法验证
     python3 tools/license_gen.py verify --device AABBCCDDEEFF --code <码>
@@ -35,7 +34,7 @@ import hmac
 import sys
 
 CROCKFORD = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
-TIERS = {"community": 0, "pro": 1}
+TIERS = {"standard": 0, "full": 1}
 FEATURES = {"mdm": 1 << 0, "cloud": 1 << 1, "oem": 1 << 2}
 EPOCH = 2026 * 12  # 自 2026-01 起计月
 

@@ -14,12 +14,12 @@
   - 新增 NVS 键 `street_url` / `street_key`；串口控制台 `POLA-STREET url|key` 下发（不回显 Key），另有自测通道 `POLA-OPEN` / `POLA-KEY` / `POLA-SHOT`
   - 传输走局域网明文 `:18080`：家行街 TLS 为自签 ECDSA(P-256) 证书，本板 mbedTLS 不支持 ECDSA → TLS 握手必失败
   - 认证用成员开放 API Key（`X-Street-Key`）；家行街边缘仅对 `/api/street/*` 放行「仅成员 Key」，主令牌不落到板子上
-  - 构建（本机离线）：U8g2 2.36.18 装在 PlatformIO 全局库 `~/.platformio/lib/U8g2`，`firmware/platformio.ini` 的 `lib_deps` 注释掉 —— 这台机器连不上 GitHub/registry，照原样会卡在依赖解析
+  - 构建（本机离线）：U8g2 2.36.18 装在 PlatformIO 全局库 `~/.platformio/lib/U8g2`，`platformio.ini` 的 `lib_deps` 注释掉 —— 这台机器连不上 GitHub/registry，照原样会卡在依赖解析
 
 ### 构建与打包(2026-10)
 
-- 新增 `tools/package_community.sh`(本地与 CI 共用)，Release 产出
-  `pola-os-<版本>-community.zip`(含 LICENSE 与 EDITION.txt)
+- 新增 `tools/package_release.sh`(本地与 CI 共用)，Release 产出
+  `pola-os-<版本>.zip`(含 LICENSE 与 VERSION.txt)
 - `tools/flash.py` 增加 `--image`(合并镜像单文件烧 0x0)与 `--verify`(回读校验)
 
 ### 修复(2026-10-05 全面体检:缓冲安全 + 功能缺陷)
@@ -149,7 +149,7 @@
 
 ### 变更
 
-- 字库子集重建:1024 → 1165 字形(`tools/pola.map` 追加 45 字并清除尾部游离 `0` —— 该字符会让 bdfconv 解析提前中断),FontPola 数组改为不定长;新增 `tools/gen_icons_extra.py` 式位图:6 个新图标(行情/日历/待办/书架/词典/立方)
+- 字库子集重建:1024 → 1165 字形(`tools/pola.map` 追加 45 字并清除尾部游离 `0` —— 该字符会让 bdfconv 解析提前中断),FontPola 数组改为不定长;新增 6 个图标位图(行情/日历/待办/书架/词典/立方)
 - 应用槽位 20 → 28(`APP_SLOTS`)
 - 版本号 0.5.0 → 0.6.0
 
@@ -173,7 +173,7 @@
 
 ## [0.4.0] - 2025(cpp-alpha)
 
-C++ 固件成为主线(Takla_rc3_beta 分支),为 MicroPython 原型的完整重写与超集:
+C++ 固件成为主线(Takla_rc3_beta 分支):
 
 - 内核:`PolaOS` 30FPS/8FPS 双速调度、双核装配(核 0 输入/传感器,核 1 渲染)、120ms 滑动转场、睡眠状态机、页面栈(上限 8 层)
 - 存储:NVS 配置(`Config`)、双 OTA 槽分区(`partitions_pola.csv`)、块级增量更新(`DeltaUpdate`:TCP :3233 只写差异 4KB 块 + HTTP 全量回退 + UDP 自动发现)
@@ -184,4 +184,4 @@ C++ 固件成为主线(Takla_rc3_beta 分支),为 MicroPython 原型的完整重
 
 ## [更早]
 
-MicroPython 原型(0.3.x 及之前)的能力清单见根目录 [README](README.md);历史沿革见 git 提交记录。
+更早的 MicroPython 原型(0.3.x 及之前)归档在 `micropython-archive` 分支。

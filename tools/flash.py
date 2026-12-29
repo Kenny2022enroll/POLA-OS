@@ -2,17 +2,16 @@
 # ============================================================
 # 文件: tools/flash.py
 # 用途: 一键烧录 POLA-OS 固件(离线刷机,不依赖 PlatformIO)。
-#   从 Release 包或 firmware/.pio/build/mpython/ 读取镜像,
+#   从 Release 包或 .pio/build/mpython/ 读取镜像,
 #   按 partitions_pola.csv 的偏移写入 ESP32-WROOM-32(掌控板)。
 # 用法:
 #   python3 tools/flash.py                          # 自动找串口,烧录构建目录
 #   python3 tools/flash.py --port /dev/cu.usbserial-XXXX
-#   python3 tools/flash.py --dir ~/Downloads/pola-os-v0.4.0
+#   python3 tools/flash.py --dir ~/Downloads/pola-os-0.8.0
 #   python3 tools/flash.py --fs fs.bin              # 同时烧 LittleFS 数据分区
 #   python3 tools/flash.py --erase                  # 全片擦除(恢复出厂)
-#   python3 tools/flash.py --image flash_image.bin  # 单文件合并镜像(烧 0x0,
-#                                                    #  Pro 零售包默认产物)
-#   python3 tools/flash.py --verify                 # 烧录后回读校验(零售质检)
+#   python3 tools/flash.py --image flash_image.bin  # 单文件合并镜像(烧 0x0)
+#   python3 tools/flash.py --verify                 # 烧录后回读校验
 # 依赖: pip install esptool
 # ============================================================
 import argparse
@@ -21,7 +20,7 @@ import os
 import subprocess
 import sys
 
-# 偏移与 firmware/partitions_pola.csv 一致
+# 偏移与 partitions_pola.csv 一致
 OFFSETS = {
     "bootloader.bin": "0x1000",
     "partitions.bin": "0x8000",
@@ -89,9 +88,9 @@ def main():
     ap.add_argument("--fs", help="LittleFS 数据分区镜像(烧到 0x398000)")
     ap.add_argument("--erase", action="store_true", help="烧录前全片擦除")
     ap.add_argument("--image", help="单文件合并镜像(esptool merge_bin 产物,"
-                                    " 烧到 0x0; Pro 零售包默认产物)")
+                                    " 烧到 0x0)")
     ap.add_argument("--verify", action="store_true",
-                    help="烧录后回读校验(零售质检推荐)")
+                    help="烧录后回读校验")
     args = ap.parse_args()
 
     if args.image and (args.dir or args.fs):

@@ -216,7 +216,7 @@ def main():
         L.append(s)
 
     w('// ============================================================')
-    w('// 文件: firmware/src/ui/PinyinData.h')
+    w('// 文件: src/ui/PinyinData.h')
     w('// 用途: 声母+韵母+声调拼音输入法数据 + 联想词库')
     w('//   由 tools/gen_pinyin.py 生成, 请勿手改。')
     w('//   数据源: jieba 语料词频 + pypinyin(带声调数字)。')

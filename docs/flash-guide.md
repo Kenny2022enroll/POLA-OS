@@ -12,13 +12,13 @@
 
 两种方式任选:
 
-- **下载 Release 包**(推荐):到 [Releases 页面](../../releases) 下载 `pola-os-vX.Y.Z.zip` 并解压,内含 `bootloader.bin`、`partitions.bin`、`firmware.bin`。
+- **下载 Release 包**(推荐):到 [Releases 页面](https://github.com/Kenny2022enroll/POLA-OS/releases) 下载 `pola-os-vX.Y.Z.zip` 并解压,内含 `bootloader.bin`、`partitions.bin`、`firmware.bin`。
 - **自己编译**(开发者):
 
   ```bash
   git clone https://github.com/Kenny2022enroll/POLA-OS.git
-  cd POLA-OS/firmware && pio run
-  # 产物在 firmware/.pio/build/mpython/
+  cd POLA-OS && pio run
+  # 产物在 .pio/build/mpython/
   ```
 
   (部分 PlatformIO 版本的构建目录不含 `bootloader.bin`,`flash.py` 会自动回退到框架内置的预编译 bootloader,无需手动处理。)
@@ -33,7 +33,7 @@ pip install esptool
 
 ```bash
 python3 tools/flash.py                       # 自动探测串口,烧录构建目录
-python3 tools/flash.py --dir ~/Downloads/pola-os-v0.4.0   # 烧录 Release 解压包
+python3 tools/flash.py --dir ~/Downloads/pola-os-0.8.0   # 烧录 Release 解压包
 ```
 
 脚本会按分区表把 bootloader(0x1000)、分区表(0x8000)、固件(0x10000)依次写入。烧完设备自动重启,进入首次开机引导。
